@@ -11,7 +11,12 @@ from .logger import Logger
 
 IS_WINDOWS = platform.system() == "Windows"
 
+"""
+修改：编码兼容性补丁 (解决 Windows subprocess GBK 报错)。
 
+Author: 
+Date: 2026-04-03
+"""
 def get_terminal_size() -> tuple[int, int]:
     """Get the size of the console.
     @refs: https://github.com/willmcgugan/rich/blob/e5246436cd75de32f3436cc88d6e4fdebe13bd8d/rich/console.py#L918-L951
@@ -23,6 +28,17 @@ def get_terminal_size() -> tuple[int, int]:
     height: Optional[int] = None
     if IS_WINDOWS:  # pragma: no cover
         width, height = shutil.get_terminal_size()
+        if hasattr(sys.stdout, 'reconfigure'):
+            try:
+                sys.stdout.reconfigure(encoding='utf-8', errors='replace', newline=None)
+            except Exception:
+                pass
+                
+        if hasattr(sys.stderr, 'reconfigure'):
+            try:
+                sys.stderr.reconfigure(encoding='utf-8', errors='replace', newline=None)
+            except Exception:
+                pass
     else:
         try:
             width, height = os.get_terminal_size(sys.stdin.fileno())

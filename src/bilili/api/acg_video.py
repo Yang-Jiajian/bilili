@@ -200,18 +200,41 @@ def get_acg_video_playurl(
         raise UnknownTypeError(type)
 
 
+"""
+修改：好像这个功能用的不是很多，但是正常下载视频时，group()有时会造成NoneAttribute。
+
+Author: 
+Date: 2026-04-03
+"""
 @MaxRetry(2)
 def get_acg_video_subtitle(avid: str = "", bvid: str = "", cid: str = ""):
     if not (avid or bvid):
         raise ArgumentsError("avid", "bvid")
+    
     subtitle_api = "https://api.bilibili.com/x/player.so?id=cid:{cid}&aid={avid}&bvid={bvid}"
     subtitle_url = subtitle_api.format(avid=avid, cid=cid, bvid=bvid)
     res = spider.get(subtitle_url, timeout=3)
-    subtitles_info = json.loads(re.search(r"<subtitle>(.+)</subtitle>", res.text).group(1))
-    return [
-        {
-            "lang": sub_info["lan_doc"],
-            "lines": spider.get("https:" + sub_info["subtitle_url"], timeout=(3, 10)).json()["body"]
-        }
-        for sub_info in subtitles_info["subtitles"]
-    ]  # fmt: skip
+    match = re.search(r"<subtitle>(.+?)</subtitle>", res.text, re.DOTALL)  # re.DOTALL 让 . 匹配换行
+    if not match:
+        # 无字幕或格式变更，返回空列表
+        return []
+    
+    try:
+        subtitles_info = json.loads(match.group(1))
+    except json.JSONDecodeError:
+        return []
+    
+    result = []
+    for sub_info in subtitles_info.get("subtitles", []):
+        try:
+            subtitle_content = spider.get(
+                "https:" + sub_info["subtitle_url"], 
+                timeout=(3, 10)
+            ).json()
+            result.append({
+                "lang": sub_info.get("lan_doc", "unknown"),
+                "lines": subtitle_content.get("body", [])
+            })
+        except Exception:
+            continue  # 单个字幕失败不影响其他
+    return result

@@ -13,7 +13,12 @@ def get_season_id(media_id: str) -> str:
     res_json = spider.get(home_url).json()
     return str(res_json["result"]["media"]["season_id"])
 
+"""
+修改：截止2026.4.3，B站番剧的<a>标签中，删除了rel项。
 
+Author: 
+Date: 2026-04-03
+"""
 @MaxRetry(2)
 def get_bangumi_title(media_id: str = "", season_id: str = "", episode_id: str = "") -> str:
     if not (media_id or season_id or episode_id):
@@ -32,7 +37,7 @@ def get_bangumi_title(media_id: str = "", season_id: str = "", episode_id: str =
             play_url = f"https://www.bilibili.com/bangumi/play/ep{episode_id}"
         res = spider.get(play_url, timeout=3)
         regex_title = re.compile(
-            r'<a href=".+" class="mediainfo_mediaTitle.+?" target="_blank" rel="noreferrer" title="(.*?)">(?P<title>.*?)</a>'
+            r'<a href=".+" class="mediainfo_mediaTitle.+?" target="_blank" title="(.*?)">(?P<title>.*?)</a>'
         )
         if match_obj := regex_title.search(res.text):
             title = match_obj.group("title")
